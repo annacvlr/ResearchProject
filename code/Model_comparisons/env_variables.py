@@ -2,18 +2,26 @@
 Script to compare Cynomops planirostris detections from two models: BruceWayne (custom CNN) 
 and BatDetect2 (open-source model). The script performs the following steps:
 
-1. Loads per-site prediction CSVs for both models.
-2. Merges predictions into a master dataset, aligned by filename and site.
-3. Generates a confusion matrix to compare model predictions of Cynomops presence/absence.
-4. Calculates overall agreement between the two models.
-5. Merges detection results with baseline site environmental variables 
-   (e.g., distance to forest, water, and roads).
-6. Summarizes detections per site and explores ecological patterns.
-7. Produces scatterplots with regression lines to visualize relationships 
-   between Cynomops detections and environmental distances.
+Workflow:
 
-Outputs include summary statistics, model comparison metrics, and ecological visualizations.
+1. Load per-site prediction CSVs for both models using glob patterns.
+2. Merge predictions into a master dataset, aligned by filename and site.
+3. Generate a confusion matrix comparing presence/absence predictions between models.
+4. Calculate overall model agreement on Cynomops presence.
+5. Load baseline environmental variables per site (e.g., distance to forest, water, and roads).
+6. Merge environmental variables with detection data.
+7. Summarize detections per site for each model.
+8. Perform Poisson regression (GLM) to model BruceWayne detections 
+   as a function of landscape distances (Dist_forest, Dist_water, Dist_road).
+9. Compute McFadden's pseudo R² for model goodness-of-fit.
+10. Visualize relationships between Cynomops detections and landscape variables:
+    - Scatterplots with regression lines for individual predictors.
+    - Overlapping Poisson fit lines with confidence intervals.
+    - Multi-panel subplot showing Poisson fits for all predictors with significance annotations.
+
+Outputs include summary statistics, model comparison metrics (and barchart), ecological visualizations.
 """
+
 
 import pandas as pd
 import glob
@@ -236,7 +244,7 @@ plt.tight_layout()  # ensures figure elements are arranged nicely
 plt.legend(bbox_to_anchor=(1.05, 0.5), loc='center left', borderaxespad=0., fontsize=12)
 
 
-plt.savefig("poisson_plotsoverlapped.png", dpi=300, bbox_inches='tight')
+plt.savefig("../../results/poisson_plotsoverlapped.png", dpi=300, bbox_inches='tight')
 plt.show()
 
 
@@ -362,5 +370,53 @@ legend = fig.legend(ordered_handles, ordered_labels,
 fig.text(0.99, 0.20, f"Pseudo R² = {pseudo_r2:.3f}", ha='right', fontsize=16, fontweight='bold')
 
 plt.tight_layout()
-fig.savefig("poisson_plots2.png", dpi=300, bbox_inches='tight')
+fig.savefig("../../results/poisson_plots2.png", dpi=300, bbox_inches='tight')
+plt.show()
+
+
+# === BAR CHART of model metrics ===
+import matplotlib.pyplot as plt
+import numpy as np
+
+# Models and metrics
+models = ['BruceWayne', 'BatDetect2']
+accuracy = [0.85, 0.68]  # file-level accuracy
+precision = [0.90, 0.36]  # average precision
+recall = [0.55, 0.29]  # recall
+
+x = np.arange(len(models))  # label locations
+width = 0.2  # thinner bars for publication style
+
+# Colors for clarity
+colors = ['#1f77b4', '#ff7f0e', '#2ca02c']
+
+fig, ax = plt.subplots(figsize=(8,5), dpi=120)
+
+# Plot bars
+rects1 = ax.bar(x - width, accuracy, width, label='Accuracy', color=colors[0])
+rects2 = ax.bar(x, precision, width, label='Precision', color=colors[1])
+rects3 = ax.bar(x + width, recall, width, label='Recall', color=colors[2])
+
+# Titles and labels
+ax.set_ylabel('Score', fontsize=12)
+#ax.set_title('Performance of Bat Detection Models', fontsize=14, fontweight='bold')
+ax.set_xticks(x)
+ax.set_xticklabels(models, fontsize=12)
+ax.set_ylim(0, 1.05)
+ax.legend(fontsize=11)
+
+# Add value labels above bars
+for rects in [rects1, rects2, rects3]:
+    for rect in rects:
+        height = rect.get_height()
+        ax.annotate(f'{height:.2f}',
+                    xy=(rect.get_x() + rect.get_width() / 2, height),
+                    xytext=(0,5),
+                    textcoords="offset points",
+                    ha='center', va='bottom',
+                    fontsize=10)
+
+# Clean layout
+plt.tight_layout()
+plt.savefig("../../results/modelcomparisons.png", dpi=300, bbox_inches='tight')
 plt.show()
